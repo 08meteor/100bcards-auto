@@ -1,15 +1,15 @@
 /* 100bcards.com 快速控制台版 —— F12 打开控制台，粘贴整段回车
  * 自动抽卡: 开包 → 翻卡 → 回首页 循环
  * 停止: 在控制台执行  autoStop()
- * 配置: autoCfg = { pollMs:400, chest:true, market:true, limit:0, name:'旅人' }
+ * 配置: autoCfg = { pollMs:400, chest:true, market:true, limit:0, name:'旅人', marketCheckMs:300000 }
  */
 (() => {
   if (window.autoStop) { console.warn('已在运行，先执行 autoStop()'); return; }
-  const cfg = { pollMs: 400, chest: true, market: true, limit: 0, name: '旅人' };
+  const cfg = { pollMs: 400, chest: true, market: true, limit: 0, name: '旅人', marketCheckMs: 300000 };
   window.autoCfg = cfg;
 
   const $ = s => document.querySelector(s);
-  let on = true, opened = 0, t = null;
+  let on = true, opened = 0, t = null, lastMarketVisit = 0;
 
   const screen = () => document.body.dataset.screen || 'home';
 
@@ -48,11 +48,16 @@
       if (s === 'result') { $('#againButton')?.click(); return next(); }
       if (s === 'market') {
         if (market() > 0) return next();
+        lastMarketVisit = Date.now();
         $('#homeButton')?.click();
         return next();
       }
       if (s === 'home') {
         if ($('#pouch')?.getAttribute('aria-busy') === 'true') return next();
+        if (cfg.market && Date.now() - lastMarketVisit >= (cfg.marketCheckMs || 300000)) {
+          $('#marketButton')?.click();
+          return next();
+        }
         const left = packLeft();
         if (left === null || left > 0) {
           if (cfg.limit && opened >= cfg.limit) return stop(`已达上限 ${opened} 包`);
@@ -61,10 +66,12 @@
           console.log(`[auto] 已开 ${opened} 包`);
           return next();
         }
-        if (cfg.chest) { $('#levelChest')?.click(); return next(); }
-        if (cfg.market) { $('#marketButton')?.click(); return next(); }
-        return stop('没有可开的卡包了');
+        if (cfg.chest && $('#levelChest')?.classList.contains('has')) { $('#levelChest')?.click(); return next(); }
+        if (!cfg.market) return stop('没有可开的卡包了');
+        return next(); // 等下一次市场巡查（免费包刷新后自动去领）
       }
+      // 兜底：卡在其它界面（图鉴/成就/关于等）时，自动返回首页
+      if ($('#homeButton')) { $('#homeButton').click(); return next(); }
     } catch (e) { console.warn('[auto]', e); }
     next();
   }

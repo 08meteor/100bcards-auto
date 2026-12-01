@@ -17,6 +17,7 @@
     pollMs: 400,        // 轮询间隔，越小抽得越快（建议 300~600）
     chest: true,        // 没包时自动点宝箱换包
     market: true,       // 没包且没宝箱时，自动去市场领免费包
+    marketCheckMs: 5 * 60 * 1000, // 定期巡查市场间隔：基础免费包每5分钟刷新，货架每15分钟换货
     limit: 0,           // 本次最多开多少包，0 = 无限制
     autoName: '旅人',   // 前世/同名卡自动填的名字
   };
@@ -26,6 +27,7 @@
   let timer = null;
   let opened = 0;
   let stopPending = false; // 达到上限后：开完当前包就停
+  let lastMarketVisit = 0; // 上次巡查市场的时间戳
   const startedAt = Date.now();
   let lastAction = '';
 
@@ -137,6 +139,7 @@
 
       if (s === 'market') {
         if (marketClaims() > 0) return next('市场领取');
+        lastMarketVisit = Date.now(); // 本次巡查结束，安排下一次定期巡查
         click($('#homeButton')); // 领完回首页
         return next('返回首页');
       }
@@ -148,6 +151,12 @@
         // 卡包动画进行中，等它
         if (pouch && pouch.getAttribute('aria-busy') === 'true') return next('开包动画');
 
+        // 定期巡查市场：即使还有包，也要按时去领免费包（基础免费包每5分钟刷新）
+        if (cfg.market && Date.now() - lastMarketVisit >= cfg.marketCheckMs) {
+          goMarket();
+          return next('定期巡查市场');
+        }
+
         const hasPack = left === null ? true : left > 0;
         if (hasPack && pouch) {
           if (stopPending) { stop('已达上限'); return; }
@@ -157,11 +166,19 @@
           return next(`开第 ${opened} 包`);
         }
 
-        // 没包了：先宝箱，再市场，都不行就停
-        if (cfg.chest) { click($('#levelChest')); return next('开宝箱'); }
-        if (cfg.market) { goMarket(); return next('去市场'); }
-        stop('没有可开的卡包了');
-        return;
+        // 没包了：宝箱有货先开宝箱；否则等下一次市场巡查（免费包刷新后自动去领）
+        if (cfg.chest && $('#levelChest')?.classList.contains('has')) {
+          click($('#levelChest'));
+          return next('开宝箱');
+        }
+        if (!cfg.market) stop('没有可开的卡包了');
+        return next('等待免费包刷新');
+      }
+
+      // 兜底：卡在其它界面（图鉴/成就/关于等）时，自动返回首页
+      if ($('#homeButton')) {
+        click($('#homeButton'));
+        return next('返回首页');
       }
     } catch (e) {
       console.warn('[auto]', e);
