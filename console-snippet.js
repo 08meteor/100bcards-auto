@@ -5,7 +5,7 @@
  */
 (() => {
   if (window.autoStop) { console.warn('已在运行，先执行 autoStop()'); return; }
-  const cfg = { pollMs: 400, chest: true, market: true, limit: 0, name: '旅人', marketCheckMs: 300000 };
+  const cfg = { pollMs: 400, chest: true, market: true, limit: 0, name: '旅人', marketCheckMs: 120000 };
   window.autoCfg = cfg;
 
   const $ = s => document.querySelector(s);
