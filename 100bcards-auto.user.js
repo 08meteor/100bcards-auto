@@ -151,6 +151,13 @@
         // 卡包动画进行中，等它
         if (pouch && pouch.getAttribute('aria-busy') === 'true') return next('开包动画');
 
+        // 基础包连抽（官方新版功能，等级≥20解锁）：游戏会自动连抽连放，比逐包快得多
+        const bb = $('#baseBatchButton');
+        if (bb && !bb.hidden && !bb.disabled) {
+          click(bb);
+          return next('基础包连抽');
+        }
+
         // 定期巡查市场：即使还有包，也要按时去领免费包（基础免费包每5分钟刷新）
         if (cfg.market && Date.now() - lastMarketVisit >= cfg.marketCheckMs) {
           goMarket();

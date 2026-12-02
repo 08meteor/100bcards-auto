@@ -54,7 +54,9 @@
       }
       if (s === 'home') {
         if ($('#pouch')?.getAttribute('aria-busy') === 'true') return next();
-        if (cfg.market && Date.now() - lastMarketVisit >= (cfg.marketCheckMs || 300000)) {
+        const bb = $('#baseBatchButton');
+        if (bb && !bb.hidden && !bb.disabled) { bb.click(); return next(); } // 基础包连抽（官方新版）
+        if (cfg.market && Date.now() - lastMarketVisit >= (cfg.marketCheckMs || 120000)) {
           $('#marketButton')?.click();
           return next();
         }
