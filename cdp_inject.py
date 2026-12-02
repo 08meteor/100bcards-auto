@@ -106,6 +106,21 @@ def find_game_page():
     return None
 
 
+def wait_ready(cdp, timeout=120):
+    """等页面加载完成且游戏初始化好（pileCount 元素存在），返回 True/False"""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            ok = cdp.evaluate(
+                "document.readyState === 'complete' && !!document.getElementById('pileCount')")
+            if ok:
+                return True
+        except Exception:
+            pass  # 页面加载早期 evaluate 可能失败，忽略
+        time.sleep(3)
+    return False
+
+
 def main():
     page = find_game_page()
     if not page:
@@ -114,14 +129,18 @@ def main():
 
     cdp = CDP(page['webSocketDebuggerUrl'])
 
-    # 1) 探测是否已注入过（面板存在说明已注入）
+    # 1) 等页面真正加载完（关键：大页面加载要 30~90 秒）
+    print('… 等待页面加载完成')
+    if not wait_ready(cdp):
+        print('⚠ 页面 120 秒仍未加载完，尝试注入（可能无效）')
+
+    # 2) 注入脚本（已注入则跳过）并自动点击「开始」
     probe = cdp.evaluate("!!document.getElementById('auto-panel')")
     if probe:
         print('脚本已注入，直接启动')
     else:
         with open(SCRIPT_PATH, encoding='utf-8') as f:
             script = f.read()
-        # 注入脚本 + 立即点击「开始」
         boot = (script +
                 "\n;(function(){var b=document.getElementById('ap-toggle');"
                 "if(b && /开始/.test(b.textContent)){b.click();return '已启动'}"
@@ -132,13 +151,22 @@ def main():
             sys.exit(1)
         print('注入结果:', r['result'].get('result', {}).get('value'))
 
-    # 2) 等几秒后读取运行状态
-    time.sleep(6)
-    status = cdp.evaluate(
-        "JSON.stringify({screen: document.body.dataset.screen,"
-        " stat: (document.getElementById('ap-stat')||{}).textContent,"
-        " busy: document.getElementById('pouch')?.getAttribute('aria-busy')})")
-    print('运行状态:', status)
+    # 3) 验证确实在运行（最多重试 3 次）
+    for attempt in range(1, 4):
+        time.sleep(4)
+        try:
+            status = cdp.evaluate(
+                "(document.getElementById('ap-stat')||{}).textContent || ''")
+            if '运行中' in status:
+                print('✅ 自动抽卡运行中:', status.replace(chr(10), ' | '))
+                return
+            print(f'⚠ 第 {attempt} 次验证未运行（{status!r}），重新点击开始')
+            cdp.evaluate("(function(){var b=document.getElementById('ap-toggle');"
+                         "if(b && /开始/.test(b.textContent)) b.click();})()")
+        except Exception as e:
+            print(f'⚠ 第 {attempt} 次验证异常: {e}')
+    print('❌ 多次验证失败，请查看 Edge 页面手动点面板的「开始」')
+    sys.exit(1)
 
 
 if __name__ == '__main__':
