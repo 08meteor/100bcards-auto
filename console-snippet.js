@@ -1,6 +1,6 @@
 /* 100bcards.com 快速控制台版 —— F12 打开控制台，粘贴整段回车
  * 自动抽卡: 开包 → 翻卡 → 回首页 循环
- * 停止: 在控制台执行  autoStop()
+ * 停止: 在控制台执行  autoStop()    导出存档: autoExport()
  * 配置: autoCfg = { pollMs:400, chest:true, market:true, limit:0, name:'旅人', marketCheckMs:300000 }
  */
 (() => {
@@ -83,6 +83,18 @@
   window.autoStop = reason => {
     on = false; clearTimeout(t);
     console.log(`[auto] 已停止：${reason || '手动'}，共开 ${opened} 包`);
+  };
+
+  window.autoExport = () => {
+    const data = localStorage.getItem('human-archive-pixel-2') || '{}';
+    const blob = new Blob([data], { type: 'application/json' });
+    const a = document.createElement('a');
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    a.href = URL.createObjectURL(blob);
+    a.download = `100bcards-存档-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    console.log('[auto] 存档已导出到下载目录');
   };
 
   console.log('[auto] 开始运行，autoStop() 停止，autoCfg 可改配置');

@@ -13,6 +13,7 @@
   'use strict';
 
   /* ---------------- 配置（面板里可改） ---------------- */
+  const STORE_KEY = 'human-archive-pixel-2'; // 游戏存档在 localStorage 的 key
   const cfg = {
     pollMs: 400,        // 轮询间隔，越小抽得越快（建议 300~600）
     chest: true,        // 没包时自动点宝箱换包
@@ -51,6 +52,7 @@
       #auto-panel .stat{color:#9fd28f;min-height:16px;white-space:pre-line}
       #auto-panel button{cursor:pointer;border:0;border-radius:8px;padding:5px 10px;font-weight:700;width:100%}
       #auto-panel .go{background:#3fae5a;color:#fff}
+      #auto-panel .exp{background:#2b6cb0;color:#fff;margin-top:6px}
       #auto-panel .halt{background:#c0392b;color:#fff}
       #auto-panel .min{background:transparent;color:#aaa;font-size:14px;padding:0 4px;width:auto}
     </style>
@@ -60,6 +62,7 @@
       <div class="row"><label><input type="checkbox" id="ap-market" checked> 自动领市场免费包</label></div>
       <div class="row"><label>上限 <input type="number" id="ap-limit" value="0" min="0" step="10"></label><span style="color:#888">包</span></div>
       <button class="go" id="ap-toggle">▶ 开始</button>
+      <button class="exp" id="ap-export">⬇ 导出存档</button>
       <div class="stat" id="ap-stat">未运行</div>
     </div>`;
   document.documentElement.appendChild(panel);
@@ -214,6 +217,25 @@
     updateStat(reason || '');
   }
   btn.onclick = () => (running ? stop() : start());
+
+  /* ---------------- 存档导出 ---------------- */
+  $('#ap-export').onclick = () => {
+    try {
+      const data = localStorage.getItem(STORE_KEY) || '{}';
+      const blob = new Blob([data], { type: 'application/json' });
+      const a = document.createElement('a');
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      a.href = URL.createObjectURL(blob);
+      a.download = `100bcards-存档-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      updateStat('存档已导出到下载目录');
+    } catch (e) {
+      updateStat('导出失败: ' + e.message);
+    }
+  };
 
   updateStat();
   console.log('[100bcards 自动抽卡] 已加载，点击右上角面板开始');
